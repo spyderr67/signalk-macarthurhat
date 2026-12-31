@@ -1029,6 +1029,13 @@ hotspot_aktiv() { [[ "$(hotspot_wert GENERAL.STATE)" == activated ]]; }
 hotspot_moeglich() {
     command -v nmcli >/dev/null && [[ "$(LC_ALL=C nmcli -t -f RUNNING general 2>/dev/null)" == running ]] && [[ -n "$(wlan_adapter)" ]]
 }
+# nm_geheim <password> <arguments> ...: like nm, but appends the password as the last argument.
+# It goes through stdin because sudo writes its whole command line to the system log.
+nm_geheim() {
+    local pw=$1; shift
+    printf '%s\n' "$pw" | LC_ALL=C.UTF-8 $SUDO sh -c 'IFS= read -r pw && exec nmcli "$@" "$pw"' sh "$@"
+}
+passwort_gueltig() { local LC_ALL=C; [[ "$1" =~ ^[\ -~]{8,63}$ ]]; }
 wlan_adapter()  { LC_ALL=C nmcli -t -f DEVICE,TYPE device 2>/dev/null | sed -n 's/:wifi$//p' | grep -vx ap0 || true; }
 hotspot_status() {
     local ssid; ssid=$(hotspot_wert 802-11-wireless.ssid)
@@ -1161,7 +1168,7 @@ hotspot_fragen() {
         eingabe "$text" "$H_PW" geheim || return 1
         H_PW=$ANTWORT
         if [[ -z "$H_PW" ]] && hotspot_da; then break; fi
-        LC_ALL=C bash -c '[[ $1 =~ ^[\ -~]{8,63}$ ]]' _ "$H_PW" && break
+        passwort_gueltig "$H_PW" && break
         text="Bitte 8 bis 63 Zeichen, ohne Umlaute und Zeichen wie ß oder €."
     done
     H_PORT=$(netzwerkport)
@@ -1213,10 +1220,10 @@ hotspot_schreiben() {
             connection.autoconnect-priority -10 ipv4.method auto >/dev/null || fehler "Der Netzwerkport konnte nicht eingerichtet werden."
     fi
     # WPA2 with PMF disabled so that older devices can connect too.
-    nm connection add type wifi ifname ap0 con-name "$HOTSPOT" ssid "$H_SSID" connection.autoconnect no \
+    nm_geheim "$H_PW" connection add type wifi ifname ap0 con-name "$HOTSPOT" ssid "$H_SSID" connection.autoconnect no \
         802-11-wireless.mode ap 802-11-wireless.band bg 802-11-wireless.channel 6 \
         wifi-sec.key-mgmt wpa-psk wifi-sec.proto rsn wifi-sec.pairwise ccmp wifi-sec.group ccmp \
-        wifi-sec.pmf disable wifi-sec.psk "$H_PW" "${netz[@]}" >/dev/null || fehler "Der Hotspot konnte nicht angelegt werden."
+        wifi-sec.pmf disable "${netz[@]}" wifi-sec.psk >/dev/null || fehler "Der Hotspot konnte nicht angelegt werden."
     nm radio wifi on || true
     hotspot_programm | schreiben "$LIB/hotspot.sh" "$SUDO"
     hotspot_dienst "$H_DEV" ${H_PORT:+"$H_PORT"} | dienst "$HOTSPOT_UNIT"
