@@ -5,7 +5,7 @@ Richtet das [MacArthur HAT](https://macarthur-hat-documentation.readthedocs.io/)
 Du wählst, welche Anschlüsse des HAT du benutzt, und das Skript richtet nur diese ein.
 
 - **Raspberry Pi:** 4 oder 5
-- **Signal K:** über den [Universal Installer](https://github.com/dirkwa/signalk-universal-installer) oder direkt auf dem Pi installiert
+- **Signal K:** über den [Universal Installer](https://github.com/dirkwa/signalk-universal-installer), unter [HaLOS](https://github.com/halos-org/halos) oder direkt auf dem Pi installiert
 
 Das Skript ist bisher nur mit nachgestellten Geräten getestet, noch nicht auf einem echten Pi.
 
@@ -69,6 +69,10 @@ Voraussetzung für den Hotspot ist NetworkManager, also Raspberry Pi OS ab Bookw
 | 7 | Ein/Aus-Schalter | GPIO21, GPIO26 | Dienst `macarthur-schalter` | Dienst `macarthur-schalter` |
 
 Auf dem Pi 4 schaltet Nummer 1 das eingebaute Bluetooth ab, weil es dieselbe Schnittstelle braucht.
+
+### HaLOS
+
+Das Skript erkennt HaLOS von selbst. Der Signal-K-Container hat dort schon Zugriff auf die Geräte und das Netzwerk des Pi. Weil Signal K unter HaLOS eine Anmeldung verlangt, zeigt `pruefen` die Angaben für fehlende Verbindungen an, und du legst sie unter Data Connections selbst an.
 
 ### Signal K ohne Universal Installer
 

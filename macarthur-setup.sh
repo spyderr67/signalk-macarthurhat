@@ -13,6 +13,9 @@ MODEL_FILE="${MODEL_FILE:-/proc/device-tree/model}"
 ETC="${ETC:-/etc}"
 TOKEN_FILE="${TOKEN_FILE:-$HOME/.signalk-doctor/signalk-token}"
 SUDO="${SUDO-sudo}"
+# On HaLOS, Signal K runs in a Docker container that already has /dev and the host network.
+HALOS_APP="${HALOS_APP:-/var/lib/container-apps/marine-signalk-server-container}"
+HALOS_UNIT=marine-signalk-server-container
 
 BEGIN="# === BEGIN MACARTHUR HAT ==="
 END="# === END MACARTHUR HAT ==="
@@ -635,7 +638,8 @@ voraussetzungen() {
     [[ -r "$CONFIG_TXT" ]] || fehler "$CONFIG_TXT nicht gefunden."
     marker_pruefen "$CONFIG_TXT"
     # With the Universal Installer, Signal K runs in a container, otherwise usually directly on the Pi.
-    CONTAINER=0
+    CONTAINER=0 HALOS=0
+    if [[ ! -e "$QUADLET" && -d "$HALOS_APP" ]]; then HALOS=1; fi
     if [[ -e "$QUADLET" ]]; then
         CONTAINER=1
         [[ -w "$QUADLET" ]] || fehler "$QUADLET ist nicht beschreibbar."
@@ -647,7 +651,19 @@ voraussetzungen() {
 
 neustart_hinweis() {
     if [[ $CONTAINER = 1 ]]; then echo "systemctl --user restart signalk-server"
+    elif [[ $HALOS = 1 ]]; then echo "sudo systemctl restart $HALOS_UNIT"
     else echo "sudo systemctl restart signalk"; fi
+}
+
+sk_neustart() {
+    if [[ $CONTAINER = 1 ]]; then systemctl --user restart signalk-server
+    else $SUDO systemctl restart "$HALOS_UNIT"; fi
+}
+
+# Run a command inside the Signal K container.
+im_container() {
+    if [[ $CONTAINER = 1 ]]; then podman exec signalk-server "$@"
+    else $SUDO docker exec signalk-server "$@"; fi
 }
 
 # dienst <file>: write a unit from stdin and enable it at boot.
@@ -741,10 +757,16 @@ boot_schreiben() {
     fi
 }
 
+sk_art() {
+    if [[ $CONTAINER = 1 ]]; then echo "im Container"
+    elif [[ $HALOS = 1 ]]; then echo "im Container von HaLOS"
+    else echo "ohne Universal Installer"; fi
+}
+
 einrichten() {
     voraussetzungen
     local k neu boot="" konsole="" wlan=0
-    anfang "MacArthur HAT" "Raspberry Pi $PI, Signal K $([[ $CONTAINER = 1 ]] && echo "im Container" || echo "ohne Universal Installer")"
+    anfang "MacArthur HAT" "Raspberry Pi $PI, Signal K $(sk_art)"
 
     # All questions first, then the work.
     auswahl_fragen
@@ -781,6 +803,9 @@ einrichten() {
     lauf "Dienste einrichten" dienste_einrichten
     lauf "Rechte vergeben und Programme installieren" rechte_und_pakete
     if [[ $CONTAINER = 1 ]]; then lauf "Geräte an Signal K durchreichen" container_einrichten
+    elif [[ $HALOS = 1 ]]; then
+        titel "Signal K"
+        info "HaLOS erkannt. Der Container hat schon Zugriff auf die Geräte und das Netzwerk des Pi, hier ist nichts weiter nötig."
     else
         titel "Signal K"
         info "Kein Container des Universal Installers gefunden. Läuft Signal K direkt auf dem Pi, ist nichts weiter nötig."
@@ -835,14 +860,20 @@ sk_api() {
 
 verbindungen_lesen() { sk_api -f | jq -ce 'arrays'; }
 
+# On HaLOS, Signal K always requires a login. The existing connections are also in its settings file.
+verbindungen_aus_datei() {
+    [[ $HALOS = 1 ]] || return 1
+    $SUDO cat "$HALOS_APP/data/data/settings.json" | jq -ce '.pipedProviders // [] | arrays'
+}
+
 # verbindung <id> <device> <JSON>: queues a connection if neither the ID nor the device is in use.
 verbindung() {
     local id=$1 geraet=$2 json=$3 code
-    if [[ -z "$VERBINDUNGEN" ]]; then
+    if belegt "$id" "$geraet"; then ok "Verbindung für $geraet gibt es schon"; return; fi
+    if [[ $SCHREIBBAR = 0 ]]; then
         info "Bitte in Signal K unter Data Connections anlegen: ID $id, $(jq -r '[.type, .options.type, (.options | .device // .interface // "Port \(.port)"), (.options.baudrate // empty | "\(.) Baud")] | join(", ")' <<<"$json")"
         return
     fi
-    if belegt "$id" "$geraet"; then ok "Verbindung für $geraet gibt es schon"; return; fi
     OFFEN+=("$id"); OFFEN_TEXT+=("$id für $geraet"); OFFEN_JSON+=("$json")
     info "Verbindung für $geraet fehlt noch"
 }
@@ -907,17 +938,20 @@ pruefen() {
     command -v jq >/dev/null || fehler "jq fehlt: sudo apt install jq"
     local g p baud daten=0 i id frames n
     NEU=0; OFFEN=(); OFFEN_TEXT=(); OFFEN_JSON=()
-    VERBINDUNGEN=$(verbindungen_lesen 2>/dev/null) || VERBINDUNGEN=""
+    # SCHREIBBAR=1: Signal K lets us create connections. Otherwise only show what to enter.
+    SCHREIBBAR=1
+    VERBINDUNGEN=$(verbindungen_lesen 2>/dev/null) || { SCHREIBBAR=0; VERBINDUNGEN=$(verbindungen_aus_datei 2>/dev/null) || VERBINDUNGEN=""; }
     anfang "MacArthur HAT prüfen" "Raspberry Pi $PI: $AUSWAHL"
 
     if [[ -n "$(geraete)" ]]; then
         titel "Geräte"
         for g in $(geraete); do
             if [[ ! -e "$g" ]]; then warn "$g fehlt auf dem Pi. Schon 'einrichten' und neu gestartet?"
-            elif [[ $CONTAINER = 0 ]]; then
+            elif [[ $CONTAINER = 0 && $HALOS = 0 ]]; then
                 if [[ -r "$g" && -w "$g" ]]; then ok "$g"
                 else warn "$g ist da, aber $(id -un) hat keinen Zugriff. Schon neu gestartet?"; fi
-            elif podman exec signalk-server sh -c "[ -r $g ] && [ -w $g ]" 2>/dev/null; then ok "$g"
+            elif im_container sh -c "[ -r $g ] && [ -w $g ]" 2>/dev/null; then ok "$g"
+            elif [[ $HALOS = 1 ]]; then warn "$g ist auf dem Pi da, aber im Container nicht nutzbar: $(neustart_hinweis)"
             else warn "$g ist auf dem Pi da, aber im Container nicht nutzbar: systemctl --user daemon-reload && systemctl --user restart signalk-server"; fi
         done
     fi
@@ -992,7 +1026,7 @@ pruefen() {
             ok "${g##*/}: $(awk -v t="${p:-0}" 'BEGIN{printf "%.1f", t/1000}') °C"
         done
         if (( n > 0 )); then
-            [[ $CONTAINER = 0 ]] || podman exec signalk-server ls /sys/bus/w1/devices >/dev/null 2>&1 \
+            [[ $CONTAINER = 0 && $HALOS = 0 ]] || im_container ls /sys/bus/w1/devices >/dev/null 2>&1 \
                 || warn "Die 1-Wire-Sensoren sind im Container nicht sichtbar."
             info "Dafür im Signal K Appstore installieren: signalk-1wire-temperature"
         else warn "Kein 1-Wire-Sensor gefunden."; fi
@@ -1007,8 +1041,8 @@ pruefen() {
 
     verbindungen_anlegen
     if [[ $NEU = 1 ]]; then
-        if [[ $CONTAINER = 1 ]] && frage "Signal K jetzt neu starten?"$'\n'"Erst danach sind die neuen Verbindungen aktiv." ja; then
-            lauf "Signal K neu starten" systemctl --user restart signalk-server || true
+        if [[ $CONTAINER = 1 || $HALOS = 1 ]] && frage "Signal K jetzt neu starten?"$'\n'"Erst danach sind die neuen Verbindungen aktiv." ja; then
+            lauf "Signal K neu starten" sk_neustart || true
         else info "Neue Verbindungen aktivieren: $(neustart_hinweis)"; fi
     fi
     titel "Weitere Befehle"
