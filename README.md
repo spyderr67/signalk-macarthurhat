@@ -1,101 +1,105 @@
 # signalk-macarthurhat
 
-Richtet das [MacArthur HAT](https://macarthur-hat-documentation.readthedocs.io/) v1.2 ohne OpenPlotter für Signal K ein.
+Sets up the [MacArthur HAT](https://macarthur-hat-documentation.readthedocs.io/) v1.2 for Signal K without OpenPlotter.
 
-Du wählst, welche Anschlüsse des HAT du benutzt, und das Skript richtet nur diese ein.
+This is an English version of [Noetskal/signalk-macarthurhat](https://github.com/Noetskal/signalk-macarthurhat), with support for HaLOS and a few fixes.
 
-- **Raspberry Pi:** 4 oder 5
-- **Signal K:** über den [Universal Installer](https://github.com/dirkwa/signalk-universal-installer), unter [HaLOS](https://github.com/halos-org/halos) oder direkt auf dem Pi installiert
+You choose which ports of the HAT you use, and the script sets up only those.
 
-Das Skript ist bisher nur mit nachgestellten Geräten getestet, noch nicht auf einem echten Pi.
+- **Raspberry Pi:** 4 or 5
+- **Signal K:** through the [Universal Installer](https://github.com/dirkwa/signalk-universal-installer), on [HaLOS](https://github.com/halos-org/halos), or installed directly on the Pi
 
-## Einrichten
+So far the script has only been tested with simulated devices, not on a real Pi.
 
-Auf dem Pi als normaler Benutzer ausführen, nicht mit `sudo`:
+## Setup
+
+Run this on the Pi as a normal user, not with `sudo`:
 
     bash <(curl -fsSL https://raw.githubusercontent.com/spyderr67/signalk-macarthurhat/main/macarthur-setup.sh)
 
-Das Skript stellt ein paar Fragen und richtet danach alles ein. Pfeiltasten bewegen die Auswahl, die Leertaste kreuzt an, Enter bestätigt.
+The script asks a few questions and then sets everything up. The arrow keys move the selection, the space bar ticks an item, and Enter confirms.
 
-1. **Einrichten:** Anschlüsse auswählen, auf Wunsch einen WLAN-Hotspot anlegen und die Änderung an der Boot-Konfiguration bestätigen. Vorher wird eine Sicherungskopie angelegt. Das geht auch ohne angeschlossene Geräte. Danach startet der Pi neu.
-2. **Prüfen:** Wieder anmelden und `macarthur-hat` eingeben. Diesen Befehl legt das Skript beim Einrichten an, er funktioniert ohne Internet. Er sucht die angeschlossenen Geräte und legt fehlende Verbindungen in Signal K an. Die Geräte müssen dafür Strom haben.
+1. **Set up:** Select the ports, create a Wi-Fi hotspot if you want one, and confirm the change to the boot configuration. A backup copy is made first. This also works with no devices connected. The Pi then restarts.
+2. **Check:** Log in again and enter `macarthur-hat`. The script creates this command during setup, and it works without internet. It looks for the connected devices and creates any missing connections in Signal K. The devices need to have power for this.
 
-| Befehl | Wirkung |
+| Command | Effect |
 |---|---|
-| `macarthur-hat einrichten` | Auswahl der Anschlüsse ändern |
-| `macarthur-hat pruefen` | testen und mit Signal K verbinden |
-| `macarthur-hat hotspot` | WLAN-Hotspot einrichten, ein- und ausschalten |
-| `macarthur-hat hotspot aendern` | Name, Passwort oder Netzwerkport ändern |
-| `macarthur-hat hotspot loeschen` | Hotspot löschen |
-| `macarthur-hat entfernen` | alles zurücknehmen |
+| `macarthur-hat setup` | change the selected ports |
+| `macarthur-hat check` | test and connect to Signal K |
+| `macarthur-hat hotspot` | set up the Wi-Fi hotspot, turn it on and off |
+| `macarthur-hat hotspot change` | change the name, password or Ethernet port |
+| `macarthur-hat hotspot delete` | delete the hotspot |
+| `macarthur-hat remove` | undo everything |
 
-Nach `entfernen` bleiben Gruppen, installierte Pakete, `cmdline.txt` und die Verbindungen in Signal K unverändert. Zum Aktualisieren den ersten Befehl mit `einrichten` am Ende noch einmal ausführen.
+The original German commands (`einrichten`, `pruefen`, `hotspot aendern`, `hotspot loeschen`, `entfernen`) still work.
 
-## WLAN-Hotspot
+After `remove`, groups, installed packages, `cmdline.txt` and the connections in Signal K stay as they are. To update, run the first command again with `setup` at the end.
 
-Der Pi kann ein eigenes WLAN aufbauen und gleichzeitig mit einem anderen WLAN verbunden bleiben. Geräte im Hotspot nutzen dessen Internet mit.
+## Wi-Fi hotspot
 
-- Signal K im Hotspot: `http://10.42.0.1:3000`
-- SSH im Hotspot: `ssh <Benutzer>@10.42.0.1`
+The Pi can provide its own Wi-Fi network while staying connected to another one. Devices on the hotspot share its internet connection.
 
-Der eingebaute WLAN-Chip kann beides nur auf demselben Kanal. Der Dienst `macarthur-hotspot` legt dafür den zweiten Adapter `ap0` an und stellt den Hotspot immer auf den Kanal des anderen WLANs ein. Daraus folgt:
+- Signal K on the hotspot: `http://10.42.0.1:3000`
+- SSH on the hotspot: `ssh <user>@10.42.0.1`
 
-- Wechselt das andere WLAN den Kanal, startet der Hotspot kurz neu.
-- Ist das andere WLAN im 5-GHz-Band, läuft auch der Hotspot dort. Auf den Kanälen 52 bis 144 darf der Pi keinen Hotspot aufbauen. Abhilfe: im Router einen Kanal von 36 bis 48 oder 2,4 GHz einstellen.
-- Beide WLANs teilen sich die Geschwindigkeit.
-- Es gibt [Berichte](https://github.com/raspberrypi/bookworm-feedback/issues/220), dass der Pi 5 in diesem Betrieb nach Stunden oder Tagen das andere WLAN verliert. Zuverlässiger ist ein zweiter WLAN-Adapter am USB-Anschluss. Sind mehrere Adapter da, fragt das Skript, welcher den Hotspot aufbaut.
+The built-in Wi-Fi chip can only do both on the same channel. The `macarthur-hotspot` service creates a second adapter, `ap0`, for this and always sets the hotspot to the channel of the other Wi-Fi network. This means:
 
-### Netzwerkport mit zum Hotspot nehmen
+- If the other Wi-Fi network changes channel, the hotspot restarts briefly.
+- If the other Wi-Fi network is in the 5 GHz band, the hotspot runs there too. The Pi is not allowed to run a hotspot on channels 52 to 144. To fix this, set the router to a channel from 36 to 48, or to 2.4 GHz.
+- Both networks share the available speed.
+- There are [reports](https://github.com/raspberrypi/bookworm-feedback/issues/220) that the Pi 5 loses the other Wi-Fi network after hours or days in this mode. A second Wi-Fi adapter on a USB port is more reliable. If there are several adapters, the script asks which one should run the hotspot.
 
-Auf Wunsch gehört auch der Netzwerkport des Pi zum Hotspot. Geräte am Kabel, einzeln oder über einen Switch, sind dann im selben Netz wie die Geräte im WLAN und bekommen ihre Adresse vom Pi.
+### Including the Ethernet port in the hotspot
 
-- Der Pi wartet nach dem Einstecken etwa eine Minute. Findet er in dieser Zeit einen Router am Kabel, bleibt der Port außerhalb des Hotspots und der Pi nutzt das Internet des Routers wie gewohnt.
-- Hängt dauerhaft ein Router am Kabel, die Frage mit Nein beantworten. Startet er langsamer als der Pi, erkennt der Pi ihn nicht rechtzeitig und verteilt in dessen Netz falsche Adressen.
-- Ist der Hotspot aus, arbeitet der Port wieder normal.
+If you want, the Pi's Ethernet port can be part of the hotspot too. Wired devices, connected directly or through a switch, are then on the same network as the Wi-Fi devices and get their address from the Pi.
 
-Voraussetzung für den Hotspot ist NetworkManager, also Raspberry Pi OS ab Bookworm.
+- The Pi waits about a minute after a cable is plugged in. If it finds a router on the cable during that time, the port stays out of the hotspot and the Pi uses the router's internet as usual.
+- If a router is always connected to the cable, answer No to this question. If the router starts more slowly than the Pi, the Pi does not detect it in time and hands out wrong addresses on its network.
+- When the hotspot is off, the port works normally again.
 
-## Was eingerichtet wird
+The hotspot requires NetworkManager, which means Raspberry Pi OS Bookworm or later.
 
-| Nr. | Funktion | Pins | Pi 5 | Pi 4 |
+## What gets set up
+
+| No. | Function | Pins | Pi 5 | Pi 4 |
 |---|---|---|---|---|
 | 1 | AIS (MAIANA) | GPIO14, GPIO15 | `/dev/ttyAMA0` | `/dev/ttyAMA0` |
-| 2 | NMEA 0183, Anschluss 1 | GPIO4, GPIO5 | `/dev/ttyAMA2` | `/dev/ttyAMA3` |
-| 2 | NMEA 0183, Anschluss 2 | GPIO12, GPIO13 | `/dev/ttyAMA4` | `/dev/ttyAMA5` |
+| 2 | NMEA 0183, port 1 | GPIO4, GPIO5 | `/dev/ttyAMA2` | `/dev/ttyAMA3` |
+| 2 | NMEA 0183, port 2 | GPIO12, GPIO13 | `/dev/ttyAMA4` | `/dev/ttyAMA5` |
 | 3 | NMEA 2000, 250 kbit/s | SPI0 CE1, GPIO25 | `can0` | `can0` |
 | 4 | 1-Wire | GPIO19 | `/sys/bus/w1/devices` | `/sys/bus/w1/devices` |
-| 5 | I2C-Sensoren | GPIO2, GPIO3 | `/dev/i2c-1` | `/dev/i2c-1` |
-| 6 | Seatalk1, nur Empfang | GPIO20 | UDP-Port 10141 | UDP-Port 10141 |
-| 7 | Ein/Aus-Schalter | GPIO21, GPIO26 | Dienst `macarthur-schalter` | Dienst `macarthur-schalter` |
+| 5 | I2C sensors | GPIO2, GPIO3 | `/dev/i2c-1` | `/dev/i2c-1` |
+| 6 | Seatalk1, receive only | GPIO20 | UDP port 10141 | UDP port 10141 |
+| 7 | On/off switch | GPIO21, GPIO26 | `macarthur-schalter` service | `macarthur-schalter` service |
 
-Auf dem Pi 4 schaltet Nummer 1 das eingebaute Bluetooth ab, weil es dieselbe Schnittstelle braucht.
+On the Pi 4, number 1 turns off the built-in Bluetooth because it needs the same interface.
 
 ### HaLOS
 
-Das Skript erkennt HaLOS von selbst. Der Signal-K-Container hat dort schon Zugriff auf die Geräte und das Netzwerk des Pi. Weil Signal K unter HaLOS eine Anmeldung verlangt, zeigt `pruefen` die Angaben für fehlende Verbindungen an, und du legst sie unter Data Connections selbst an.
+The script detects HaLOS by itself. The Signal K container there already has access to the Pi's devices and network. Because Signal K requires a login on HaLOS, `check` shows the details of any missing connections, and you create them yourself under Data Connections.
 
-### Signal K ohne Universal Installer
+### Signal K without the Universal Installer
 
-Findet das Skript den Container des Universal Installers nicht, richtet es nur die Schnittstellen auf dem Pi ein. Läuft Signal K direkt auf dem Pi, reicht das. Das Skript dann als der Benutzer starten, unter dem Signal K läuft. In einem anderen Container musst du die angezeigten Geräte selbst durchreichen.
+If the script finds neither the Universal Installer's container nor HaLOS, it only sets up the interfaces on the Pi. That is enough if Signal K runs directly on the Pi. In that case, run the script as the user that Signal K runs under. If Signal K runs in a different container, you need to pass the listed devices through yourself.
 
-Ist in Signal K eine Anmeldung eingerichtet, kann `pruefen` die Verbindungen dort nicht selbst anlegen und zeigt stattdessen die nötigen Angaben. Hat Signal K einen anderen Port als 3000, `SIGNALK_PORT=…` vor den Befehl setzen.
+If Signal K has a login set up, `check` cannot create the connections itself and shows the required details instead. If Signal K uses a port other than 3000, put `SIGNALK_PORT=…` in front of the command.
 
-### Ein/Aus-Schalter
+### On/off switch
 
-Nur sinnvoll, wenn das 12-V-Strommodul des HAT den Pi versorgt. Wird 12V SW abgeschaltet, fährt der Pi nach etwa drei Sekunden herunter, danach nimmt das HAT ihm den Strom. Beim Einschalten startet er wieder.
+This only makes sense if the HAT's 12 V power module powers the Pi. When 12V SW is switched off, the Pi shuts down after about three seconds, and the HAT then cuts its power. When 12V SW is switched on, the Pi starts again.
 
-Der Schalter wird erst überwacht, wenn seit dem Start 12 V an 12V SW anlagen. Am Schreibtisch mit USB-Netzteil bleibt der Pi also an. Netzteil und Strommodul nicht gleichzeitig anschließen.
+The switch is only monitored once 12 V has been present on 12V SW since startup, so the Pi stays on when it runs from a USB power supply on your desk. Do not connect the power supply and the power module at the same time.
 
-Vor der ersten Benutzung `pruefen` ausführen. Es kontrolliert, ob das Strommodul bis zum Ende des Herunterfahrens an bleibt.
+Run `check` before using the switch for the first time. It checks that the power module stays on until shutdown is complete.
 
 ### Seatalk1
 
-Ein Dienst auf dem Pi (`macarthur-seatalk`) liest die Daten und schickt sie als `$STALK`-Sätze an Signal K. `pruefen` legt dort die passende Verbindung an. Die Seatalk-Verbindung von Signal K selbst funktioniert im Container des Universal Installers nicht, weil ihm die Python-Bibliothek `gpiod` fehlt. Der Dienst braucht `python3-libgpiod` ab Version 2.
+A service on the Pi (`macarthur-seatalk`) reads the data and sends it to Signal K as `$STALK` sentences. `check` creates the matching connection there. Signal K's own Seatalk connection does not work in the Universal Installer's container because the Python library `gpiod` is missing. The service needs `python3-libgpiod` version 2 or later.
 
-## Passende Plugins
+## Suitable plugins
 
 - MAIANA: [signalk-maiana](https://github.com/Noetskal/signalk-maiana)
-- BME680 und MPU-9250/6500: [signalk-i2c](https://github.com/Noetskal/signalk-i2c)
+- BME680 and MPU-9250/6500: [signalk-i2c](https://github.com/Noetskal/signalk-i2c)
 - 1-Wire: [signalk-1wire-temperature](https://github.com/johansolve/signalk-1wire-temperature)
 
-Lizenz: MIT
+License: MIT
