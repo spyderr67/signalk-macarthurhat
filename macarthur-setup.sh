@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# MacArthur HAT v1.2 ohne OpenPlotter an Signal K anschließen (Raspberry Pi 4 und 5)
+# Connect the MacArthur HAT v1.2 to Signal K without OpenPlotter (Raspberry Pi 4 and 5)
 #
-# Anleitung: https://github.com/Noetskal/signalk-macarthurhat
+# Instructions: https://github.com/Noetskal/signalk-macarthurhat
 set -euo pipefail
 
-# Die Pfade lassen sich zum Testen überschreiben.
+# The paths can be overridden for testing.
 BOOT=/boot/firmware; [[ -e "$BOOT/config.txt" ]] || BOOT=/boot
 CONFIG_TXT="${CONFIG_TXT:-$BOOT/config.txt}"
 CMDLINE_TXT="${CMDLINE_TXT:-$BOOT/cmdline.txt}"
@@ -28,11 +28,11 @@ HOTSPOT_UNIT="$ETC/systemd/system/macarthur-hotspot.service"
 BEFEHL="${BEFEHL:-/usr/local/bin/macarthur-hat}"
 QUELLE=https://raw.githubusercontent.com/Noetskal/signalk-macarthurhat/main/macarthur-setup.sh
 
-# AUSWAHL enthält die gewählten Anschlüsse mit den Namen aus auswahl_fragen.
+# AUSWAHL (selection) holds the chosen ports, using the names from auswahl_fragen.
 STANDARD="ais nmea0183 nmea2000 1wire i2c"
 AUSWAHL=""
 
-# Der passende Aufruf für Hinweise. Nach dem Einrichten gibt es den Befehl macarthur-hat.
+# The right command to show in hints. After setup, the macarthur-hat command is available.
 start() {
     if [[ -x "$BEFEHL" ]]; then basename "$BEFEHL"
     elif [[ -f "$0" ]]; then echo "bash $0"
@@ -59,7 +59,7 @@ EOF
 
 hat() { [[ " $AUSWAHL " == *" $1 "* ]]; }
 
-# --- Oberfläche: im Terminal mit Pfeiltasten, sonst (UI=0) einfache Textfragen ---
+# --- User interface: arrow keys in a terminal, otherwise (UI=0) plain text questions ---
 UI=0 SPALTEN=80 ANTWORT=""
 N="" FETT="" GRAU="" BLAU="" GRUEN="" GELB="" ROT=""
 S_AKTIV="◆" S_FERTIG="◇" S_BALKEN="│" S_ANFANG="┌" S_ENDE="└" S_AN="◉" S_AUS="◯" S_ZEIGER="❯" S_OK="✔" S_WARN="▲" S_FEHLER="✖"
@@ -73,7 +73,7 @@ oberflaeche() {
     [[ "$(locale charmap 2>/dev/null)" == UTF-8 ]] || export LC_ALL=C.UTF-8
     UI=1
     N=$'\e[0m' FETT=$'\e[1m' GRAU=$'\e[90m' BLAU=$'\e[36m' GRUEN=$'\e[32m' GELB=$'\e[33m' ROT=$'\e[31m'
-    # Die Textkonsole am Bildschirm des Pi kennt nicht alle Zeichen.
+    # The text console on the Pi's own screen does not support all characters.
     if [[ "$TERM" == linux ]]; then
         S_AKTIV="*" S_FERTIG="+" S_AN="[x]" S_AUS="[ ]" S_ZEIGER=">" S_OK="+" S_WARN="!" S_FEHLER="x" S_WARTEN=("|" "/" "-" "\\")
     fi
@@ -81,12 +81,12 @@ oberflaeche() {
     trap 'printf "\n"; exit 130' INT
 }
 
-# Text wortweise umbrechen: umbrechen <Text> <Breite>
+# Wrap text at word boundaries: umbrechen <text> <width>
 umbrechen() {
     local absatz wort zeile
     while IFS= read -r absatz; do
         zeile=""
-        # Eingerückte Zeilen bleiben, wie sie sind.
+        # Indented lines are left as they are.
         if [[ "$absatz" == " "* ]]; then printf '%s\n' "$absatz"; continue; fi
         for wort in $absatz; do
             if [[ -n "$zeile" ]] && (( ${#zeile} + ${#wort} + 1 > $2 )); then printf '%s\n' "$zeile"; zeile=""; fi
@@ -99,7 +99,7 @@ umbrechen() {
 breite() { local g; g=$(stty size 2>/dev/null) && SPALTEN=${g#* }; (( SPALTEN <= 100 )) || SPALTEN=100; }
 kurz()   { local n=$((SPALTEN - ${2:-4})); if (( ${#1} > n )); then printf '%s' "${1:0:n-1}…"; else printf '%s' "$1"; fi; }
 
-# absatz <erstes Zeichen> <Text> [Farbe]: Text mit Balken am linken Rand. HOEHE zählt die Zeilen mit.
+# absatz <first character> <text> [colour]: text with a bar on the left edge. HOEHE (height) counts the lines.
 HOEHE=0
 absatz() {
     local z vorne=$1
@@ -131,7 +131,7 @@ titel() {
 anfang() { if [[ $UI = 1 ]]; then printf '\n%s  %s\n' "$GRAU$S_ANFANG$N" "$BLAU$FETT$1$N $GRAU$2$N"; else printf '%s, %s\n' "$1" "$2"; fi; }
 ende()   { if [[ $UI = 1 ]]; then printf '%s\n%s  %s\n\n' "$GRAU$S_BALKEN$N" "$GRAU$S_ENDE$N" "$1"; else printf '\n%s\n' "$1"; fi; }
 
-# Eine Taste lesen, Ergebnis in TASTE.
+# Read one key press, result in TASTE.
 taste() {
     local k r=""
     IFS= read -rsn1 k || { TASTE=esc; return; }
@@ -143,7 +143,7 @@ taste() {
     esac
 }
 
-# Eine offene Frage zeichnen, danach durch Frage und Antwort ersetzen.
+# Draw an open question, then replace it with the question and its answer.
 frage_auf()  { breite; HOEHE=0; printf '\e[?25l%s\n' "$GRAU$S_BALKEN$N"; }
 frage_kopf() {
     absatz "$BLAU$S_AKTIV$N" "${1%%$'\n'*}" "$FETT"
@@ -158,7 +158,7 @@ frage_zu()   {
     printf '\e[?25h'
 }
 
-# frage <Text> [ja]: mit "ja" ist Ja vorausgewählt. Die erste Zeile ist die Überschrift.
+# frage <text> [ja]: with "ja", Yes is preselected. The first line is the heading.
 frage() {
     local a ja=0
     if [[ $UI = 0 ]]; then
@@ -185,7 +185,7 @@ frage() {
     [[ $ja = 1 ]]
 }
 
-# eingabe <Text> <Vorgabe> [geheim]: Ergebnis in ANTWORT. "geheim" verdeckt sie danach.
+# eingabe <text> <default> [geheim]: result in ANTWORT. "geheim" (secret) masks it afterwards.
 eingabe() {
     if [[ $UI = 0 ]]; then
         read -r -p "$1${2:+ [$2]}: " ANTWORT || return 1
@@ -197,7 +197,7 @@ eingabe() {
     HOEHE=$((HOEHE + 1)); frage_zu "$1" "$([[ "${3:-}" == geheim ]] && echo "••••••••" || echo "$ANTWORT")"
 }
 
-# liste <eine|mehrere> <Text> <Vorgaben> <Wert> <Beschriftung> ...: Ergebnis in ANTWORT.
+# liste <eine|mehrere> <text> <defaults> <value> <label> ...: pick one (eine) or several (mehrere), result in ANTWORT.
 liste() {
     local art=$1 text=$2 an=" $3 " i pos=0 zeichen farbe namen="" werte=() texte=() neu; shift 3
     while (( $# )); do werte+=("$1"); texte+=("$2"); shift 2; done
@@ -240,7 +240,7 @@ liste() {
     frage_zu "$text" "${namen:-nichts ausgewählt}"
 }
 
-# Dasselbe mit Nummern. Benutzt die Variablen von liste.
+# The same with numbers. Uses the variables of liste.
 liste_text() {
     local a n nummern=""
     for i in "${!werte[@]}"; do [[ "$an" != *" ${werte[i]} "* ]] || nummern+="${nummern:+ }$((i + 1))"; done
@@ -256,13 +256,13 @@ liste_text() {
         done
         break
     done
-    # Immer in der Reihenfolge der Liste.
+    # Always in the order of the list.
     ANTWORT=""
     for i in "${!werte[@]}"; do [[ "$neu" != *" ${werte[i]} "* ]] || ANTWORT+="${ANTWORT:+ }${werte[i]}"; done
     [[ $art != eine ]] || ANTWORT=${ANTWORT%% *}
 }
 
-# lauf <Text> <Befehl> ...: führt einen Schritt aus und zeigt nur das Ergebnis und Warnungen.
+# lauf <text> <command> ...: runs one step and shows only the result and any warnings.
 lauf() {
     local text=$1 log pid rc=0 i=0 z; shift
     if [[ $UI = 0 ]]; then titel "$text"; "$@"; return; fi
@@ -284,7 +284,7 @@ lauf() {
     return $rc
 }
 
-# Gibt eine Datei ohne unseren Block aus.
+# Print a file without our block.
 ohne_block() {
     awk -v b="$BEGIN" -v e="$END" '$0==b{s=1;next} $0==e{s=0;next} !s' "$1"
 }
@@ -295,7 +295,7 @@ marker_pruefen() {
         || fehler "$1: die MACARTHUR-Markierungen sind beschädigt. Bitte von Hand korrigieren."
 }
 
-# Aktive Zeilen, die auf diesem Pi gelten, ohne unseren Block und ohne Leerzeichen.
+# Active lines that apply to this Pi, without our block and without whitespace.
 aktive_zeilen() {
     ohne_block "$CONFIG_TXT" | tr -d '\r' | awk -v pi="[pi$PI]" '
         BEGIN{g=1}
@@ -303,7 +303,7 @@ aktive_zeilen() {
         g&&!/^[ \t]*(#|$)/{gsub(/[ \t]/,"");print}'
 }
 
-# Sicherungskopie anlegen, dann den Inhalt von stdin schreiben.
+# Make a backup copy, then write the contents of stdin.
 schreiben() {
     local ziel=$1 rechte=$2 tmp
     tmp=$(mktemp); cat >"$tmp"
@@ -320,7 +320,7 @@ schreiben() {
     rm -f "$tmp"; ok "$ziel geschrieben"
 }
 
-# Modell erkennen. Pi 4 und Pi 5 haben dieselben Pins, aber andere UART-Nummern.
+# Detect the model. Pi 4 and Pi 5 use the same pins but different UART numbers.
 modell() {
     local m
     m=$(tr -d '\0' <"$MODEL_FILE" 2>/dev/null) || m=""
@@ -331,11 +331,11 @@ modell() {
     esac
 }
 
-# Bisherige Auswahl aus der Boot-Konfiguration lesen.
+# Read the previous selection from the boot configuration.
 auswahl_lesen() {
     AUSWAHL=$(sed -n 's/^# Auswahl: //p' "$CONFIG_TXT" | tail -1)
     [[ -z "$AUSWAHL" ]] || return 0
-    # Eingerichtet mit einer früheren Fassung, die immer alles eingeschaltet hat.
+    # Set up with an earlier version, which always enabled everything.
     if grep -qxF "$BEGIN" "$CONFIG_TXT"; then
         AUSWAHL=$STANDARD
         [[ ! -e "$SEATALK_UNIT" ]] || AUSWAHL+=" seatalk1"
@@ -369,7 +369,7 @@ auswahl_fragen() {
     [[ $UI = 1 ]] || ok "Auswahl: $AUSWAHL"
 }
 
-# Gerätedateien, die Signal K für die Auswahl braucht.
+# Device files that Signal K needs for the selection.
 geraete() {
     if hat ais; then echo /dev/ttyAMA0; fi
     if hat nmea0183; then printf '%s\n' "${NMEA_PORTS[@]}"; fi
@@ -390,11 +390,11 @@ boot_zeilen() {
     fi
     if hat 1wire; then echo dtoverlay=w1-gpio,gpiopin=19; fi
     if hat i2c; then echo dtparam=i2c_arm=on; fi
-    # Hält das Strommodul an, solange der Pi läuft, und schaltet es am Ende ab.
+    # Keeps the power module on while the Pi is running and switches it off at the end.
     if hat schalter; then echo dtoverlay=gpio-poweroff,gpiopin=26,active_low=1; fi
 }
 
-# Overlays, die Pins der gewählten Anschlüsse belegen oder dasselbe Gerät anders einrichten.
+# Overlays that occupy pins of the chosen ports or configure the same device differently.
 konflikte() {
     local m="nichts"
     if [[ $PI = 4 ]]; then
@@ -421,11 +421,11 @@ boot_block() {
     printf '%s\n[all]\n' "$BEGIN"
     echo "# Auswahl: $AUSWAHL"
     while IFS= read -r z; do
-        # Schon an anderer Stelle eingeschaltet: nicht doppelt laden.
+        # Already enabled elsewhere: do not load it twice.
         if grep -qxF "$z" <<<"$da" \
             || { [[ "$z" == dtoverlay=uart?-pi5 ]] && grep -qxF "${z%-pi5}" <<<"$da"; } \
             || { [[ "$z" == dtparam=uart0=on ]] && grep -qE '^dtoverlay=uart0(-pi5)?$' <<<"$da"; }; then
-            echo "# schon weiter oben: $z"
+            echo "# already set above: $z"
         else
             echo "$z"
         fi
@@ -453,9 +453,9 @@ WantedBy=sys-subsystem-net-devices-can0.device
 EOF
 }
 
-# Fährt den Pi herunter, wenn 12V SW abgeschaltet wird. GPIO21 ist an, solange
-# dort 12 V anliegen. Reagiert nur, wenn seit dem Start schon einmal 12 V da
-# waren: Ohne Boot, nur am USB-Netzteil, bleibt der Pi also an.
+# Shuts the Pi down when 12V SW is switched off. GPIO21 is high as long as
+# 12 V is present there. Only reacts if 12 V has been seen at least once since
+# startup, so away from the boat, on a USB power supply only, the Pi stays on.
 schalter_programm() {
     cat <<'EOF'
 #!/bin/sh
@@ -495,11 +495,11 @@ WantedBy=multi-user.target
 EOF
 }
 
-# Liest Seatalk1 an GPIO20 und schickt $STALK-Sätze an Signal K. Das läuft als
-# eigener Dienst, weil einem Signal-K-Container die Python-Bibliothek gpiod fehlt.
+# Reads Seatalk1 on GPIO20 and sends $STALK sentences to Signal K. This runs as a
+# separate service because a Signal K container lacks the Python gpiod library.
 seatalk_programm() {
     cat <<'EOF'
-"""Seatalk1 von GPIO20 lesen und als $STALK-Sätze per UDP an Signal K schicken."""
+"""Read Seatalk1 from GPIO20 and send it to Signal K over UDP as $STALK sentences."""
 import socket
 import sys
 import time
@@ -510,7 +510,7 @@ BIT_NS = 1_000_000_000 / 4800
 
 
 class Decoder:
-    """4800 Baud, 1 Startbit, 8 Datenbits, 1 Befehlsbit, 1 Stoppbit. level: 1 ist Ruhe."""
+    """4800 baud, 1 start bit, 8 data bits, 1 command bit, 1 stop bit. level: 1 is idle."""
 
     def __init__(self, send):
         self.send = send
@@ -525,11 +525,11 @@ class Decoder:
         self.level = level
 
     def advance(self, t):
-        """Wertet alle Bits aus, deren Mitte vor t liegt."""
+        """Evaluate all bits whose midpoint is at or before t."""
         while self.start is not None and self.start + (self.count + 0.5) * BIT_NS <= t:
             n, self.count = self.count, self.count + 1
             if n == 0 and self.level == 1:
-                self.start = None  # nur eine Störung
+                self.start = None  # just a glitch
             elif 1 <= n <= 9:
                 self.value |= self.level << (n - 1)
             elif n == 10:
@@ -545,7 +545,7 @@ class Decoder:
         elif self.message:
             self.message.append(value)
         m = self.message
-        # Die unteren vier Bits des zweiten Bytes geben die Länge an.
+        # The lower four bits of the second byte give the length.
         if len(m) >= 3 and len(m) == 3 + (m[1] & 0x0F):
             self.message = []
             body = "STALK," + ",".join("%02X" % b for b in m)
@@ -586,11 +586,11 @@ def main():
         while True:
             if line.wait_edge_events(timedelta(milliseconds=20) if decoder.start else None):
                 for e in line.read_edge_events():
-                    # Das HAT dreht das Signal um: Ruhe ist am Pin 0.
+                    # The HAT inverts the signal: idle is 0 at the pin.
                     rising = e.event_type is e.Type.RISING_EDGE
                     decoder.edge(e.timestamp_ns, 0 if rising else 1)
             else:
-                # Seit 20 ms keine Flanke, also ist das letzte Byte vollständig.
+                # No edge for 20 ms, so the last byte is complete.
                 decoder.advance(time.monotonic_ns() - 5_000_000)
 
 
@@ -616,7 +616,7 @@ WantedBy=multi-user.target
 EOF
 }
 
-# Container-Datei mit unseren Geräten im Block USER ADDITIONS.
+# Container file with our devices in the USER ADDITIONS block.
 container_datei() {
     local rest zeilen="" g
     rest=$(ohne_block "$QUADLET")
@@ -633,7 +633,7 @@ voraussetzungen() {
     modell
     [[ -r "$CONFIG_TXT" ]] || fehler "$CONFIG_TXT nicht gefunden."
     marker_pruefen "$CONFIG_TXT"
-    # Mit dem Universal Installer läuft Signal K im Container, sonst meist direkt auf dem Pi.
+    # With the Universal Installer, Signal K runs in a container, otherwise usually directly on the Pi.
     CONTAINER=0
     if [[ -e "$QUADLET" ]]; then
         CONTAINER=1
@@ -649,7 +649,7 @@ neustart_hinweis() {
     else echo "sudo systemctl restart signalk"; fi
 }
 
-# dienst <Datei>: Unit von stdin schreiben und beim Start aktivieren.
+# dienst <file>: write a unit from stdin and enable it at boot.
 dienst() {
     schreiben "$1" "$SUDO"
     $SUDO systemctl daemon-reload
@@ -664,7 +664,7 @@ dienst_entfernen() {
     ok "$(basename "$1") entfernt"
 }
 
-# Zeigt, was sich an der Boot-Konfiguration ändert, und fragt nach.
+# Shows what will change in the boot configuration and asks for confirmation.
 aenderung_bestaetigen() {
     local z neu alt
     if [[ $UI = 0 ]]; then
@@ -679,7 +679,7 @@ aenderung_bestaetigen() {
     frage "So schreiben?"$'\n'"Vorher wird eine Sicherungskopie angelegt." ja
 }
 
-# Legt das Skript als Befehl macarthur-hat ab, damit es an Bord ohne Internet startet.
+# Installs the script as the macarthur-hat command so it can be started on board without internet.
 befehl_installieren() {
     local t
     [[ ! "$0" -ef "$BEFEHL" ]] || return 0
@@ -710,7 +710,7 @@ dienste_einrichten() {
         seatalk_dienst | dienst "$SEATALK_UNIT"
     else dienst_entfernen "$SEATALK_UNIT"; fi
 
-    # Ältere Systeme starten auf dem Pi 4 einen Bluetooth-Dienst an UART0.
+    # Older systems start a Bluetooth service on UART0 on the Pi 4.
     if hat ais && [[ $PI = 4 ]]; then $SUDO systemctl disable hciuart 2>/dev/null || true; fi
 }
 
@@ -745,7 +745,7 @@ einrichten() {
     local k neu boot="" konsole="" wlan=0
     anfang "MacArthur HAT" "Raspberry Pi $PI, Signal K $([[ $CONTAINER = 1 ]] && echo "im Container" || echo "ohne Universal Installer")"
 
-    # Zuerst alle Fragen, danach die Arbeit.
+    # All questions first, then the work.
     auswahl_fragen
     if hat schalter && ! command -v pinctrl >/dev/null; then
         fehler "pinctrl fehlt: sudo apt install raspi-utils. Es wurde nichts geändert."
@@ -766,7 +766,7 @@ einrichten() {
     else aenderung_bestaetigen "$neu" || fehler "Abgebrochen, es wurde nichts geändert."; boot=$neu; fi
 
     if hat ais; then
-        # Eine Anmeldekonsole auf UART0 würde das AIS stören. Auf dem Pi 4 heißt UART0 dort auch serial0.
+        # A login console on UART0 would interfere with the AIS. On the Pi 4, UART0 is also called serial0 there.
         k='ttyAMA0'; [[ $PI != 4 ]] || k='(ttyAMA0|serial0)'
         if grep -qE "(^| )console=$k" "$CMDLINE_TXT"; then
             if frage "Anmeldekonsole auf der AIS-Schnittstelle abschalten?"$'\n'"Sie würde das AIS stören." ja; then konsole=$k
@@ -796,7 +796,7 @@ einrichten() {
     ende "Später neu starten mit sudo reboot, danach prüfen mit: $BLAU$(start) pruefen$N"
 }
 
-# Sucht NMEA 0183 auf einem Port. Gibt die Baudrate aus, wenn Daten kommen.
+# Looks for NMEA 0183 on a port. Prints the baud rate if data arrives.
 nmea_suchen() {
     local port=$1 baud daten
     for baud in 4800 38400 9600; do
@@ -817,7 +817,7 @@ sk_port() {
     echo "${p:-3000}"
 }
 
-# Ohne Token klappt der Zugriff nur, wenn in Signal K keine Anmeldung eingerichtet ist.
+# Without a token, access only works if no login is set up in Signal K.
 sk_api() {
     local kopf=()
     if [[ -s "$TOKEN_FILE" ]]; then kopf=(-H "Authorization: Bearer $(cat "$TOKEN_FILE")"); fi
@@ -826,7 +826,7 @@ sk_api() {
 
 verbindungen_lesen() { sk_api -f | jq -ce 'arrays'; }
 
-# verbindung <id> <Gerät> <JSON>: legt an, wenn weder ID noch Gerät belegt sind.
+# verbindung <id> <device> <JSON>: queues a connection if neither the ID nor the device is in use.
 verbindung() {
     local id=$1 geraet=$2 json=$3 code
     if [[ -z "$VERBINDUNGEN" ]]; then
@@ -838,7 +838,7 @@ verbindung() {
     info "Verbindung für $geraet fehlt noch"
 }
 
-# Fragt am Ende einmal nach allen fehlenden Verbindungen und legt sie an.
+# Asks once at the end about all missing connections and creates them.
 verbindungen_anlegen() {
     local i code punkte=() alle=""
     (( ${#OFFEN[@]} > 0 )) || return 0
@@ -861,7 +861,7 @@ seriell_json() {
     printf '{"id":"%s","enabled":true,"type":"NMEA0183","logging":false,"options":{"type":"serial","device":"%s","baudrate":%s,"validateChecksum":true}}' "$1" "$2" "$3"
 }
 
-# Liest ein Register: reg <Adresse> <Register>
+# Reads a register: reg <address> <register>
 reg() { $SUDO i2cget -y 1 "$1" "$2" 2>/dev/null || true; }
 
 i2c_erkennen() {
@@ -1004,10 +1004,10 @@ pruefen() {
     ende "Fertig"
 }
 
-# --- WLAN-Hotspot neben dem normalen WLAN ---
-# Der WLAN-Chip des Pi kann beides gleichzeitig, aber nur auf demselben Kanal.
-# Der Hotspot läuft deshalb auf einem zweiten, virtuellen Adapter (ap0), und ein
-# kleiner Dienst stellt ihn immer auf den Kanal des normalen WLANs ein.
+# --- Wi-Fi hotspot alongside the normal Wi-Fi ---
+# The Pi's Wi-Fi chip can do both at once, but only on the same channel.
+# The hotspot therefore runs on a second, virtual adapter (ap0), and a small
+# service always sets it to the channel of the normal Wi-Fi.
 
 nm()            { LC_ALL=C.UTF-8 $SUDO nmcli "$@"; }
 hotspot_wert()  { LC_ALL=C.UTF-8 nmcli -e no -g "$1" connection show "$HOTSPOT" 2>/dev/null; }
@@ -1027,29 +1027,29 @@ hotspot_status() {
 hotspot_programm() {
     cat <<'EOF'
 #!/bin/sh
-# Hotspot auf ap0 neben dem normalen WLAN.
-# Aufruf: hotspot.sh <WLAN-Adapter> [<Netzwerkport, der mit ins Hotspot-Netz soll>]
+# Hotspot on ap0 alongside the normal Wi-Fi.
+# Usage: hotspot.sh <Wi-Fi adapter> [<Ethernet port to include in the hotspot network>]
 export LC_ALL=C
 wlan=$1 port=${2:-} name=macarthur-hotspot kanal="" gemeldet="" ruhe=0 router=0
 
 melden() { [ "$1" = "$gemeldet" ] || echo "$1"; gemeldet=$1; }
 
 adapter_anlegen() {
-    # Eigene, gleichbleibende MAC-Adresse aus der des WLAN-Adapters.
+    # Its own fixed MAC address, derived from that of the Wi-Fi adapter.
     mac=$(cat "${SYS:-/sys}/class/net/$wlan/address") || return 1
     mac=$(printf '%02x%s' $((0x${mac%%:*} ^ 2)) "${mac#??}")
     iw dev "$wlan" interface add ap0 type __ap addr "$mac" || return 1
-    # Stromsparen führt in diesem Betrieb zu Abbrüchen.
+    # Power saving causes dropouts in this mode.
     iw dev "$wlan" set power_save off
     sleep 2
-    # NetworkManager soll hier kein anderes gespeichertes WLAN starten.
+    # NetworkManager must not start another saved Wi-Fi network here.
     nmcli device set ap0 autoconnect no managed yes
     kanal=""
 }
 
-# Nimmt den Netzwerkport erst ins Hotspot-Netz, wenn das Kabel steckt und etwa eine
-# Minute lang kein Router Internet darüber angeboten hat. Sonst würde der Pi im
-# Netz des Routers als zweiter DHCP-Server stören.
+# Adds the Ethernet port to the hotspot network only once the cable is plugged in and
+# no router has offered internet over it for about a minute. Otherwise the Pi would
+# interfere with the router's network as a second DHCP server.
 port_pruefen() {
     [ -n "$port" ] || return 0
     if [ "$(cat "${SYS:-/sys}/class/net/$port/carrier" 2>/dev/null)" != 1 ]; then ruhe=0 router=0; return 0; fi
@@ -1072,14 +1072,14 @@ while :; do
         sleep 30; continue
     fi
 
-    # Kanal des normalen WLANs. Ohne Verbindung bleibt der Hotspot, wo er ist.
+    # Channel of the normal Wi-Fi. Without a connection, the hotspot stays where it is.
     freq=$(iw dev "$wlan" link | sed -n 's/^[[:space:]]*freq: \([0-9]*\).*/\1/p')
     if [ -z "$freq" ]; then ziel=${kanal:-bg 6}
     elif [ "$freq" -lt 5000 ]; then ziel="bg $(((freq - 2407) / 5))"
     else ziel="a $(((freq - 5000) / 5))"; fi
 
     if [ "${ziel% *}" = a ] && [ "${ziel#* }" -ge 52 ] && [ "${ziel#* }" -le 144 ]; then
-        # Auf diesen Kanälen müsste der Pi auf Radar achten, das kann er nicht.
+        # On these channels the Pi would have to watch for radar, which it cannot do.
         melden "Das WLAN läuft auf dem 5-GHz-Kanal ${ziel#* }. Dort darf der Pi keinen Hotspot aufbauen"
         [ -z "$kanal" ] || nmcli connection down "$name" >/dev/null 2>&1
         kanal=""; sleep 15; continue
@@ -1099,7 +1099,7 @@ done
 EOF
 }
 
-# hotspot_dienst <WLAN-Adapter> [<Netzwerkport>]
+# hotspot_dienst <Wi-Fi adapter> [<Ethernet port>]
 hotspot_dienst() {
     cat <<EOF
 [Unit]
@@ -1124,8 +1124,8 @@ EOF
 netzwerkport() { LC_ALL=C nmcli -t -f DEVICE,TYPE device 2>/dev/null | sed -n 's/:ethernet$//p' | head -1; }
 port_dabei()   { grep -qs "hotspot.sh [^ ]* [^ ]" "$HOTSPOT_UNIT"; }
 
-# Fragt Adapter, Name, Passwort, Netzwerkport und Land ab.
-# Ergebnis in H_DEV, H_SSID, H_PW (leer: bisheriges behalten), H_PORT, H_LAND.
+# Asks for the adapter, name, password, Ethernet port and country.
+# Result in H_DEV, H_SSID, H_PW (empty: keep the current one), H_PORT, H_LAND.
 hotspot_fragen() {
     local text a adapter=() vorgabe
     while IFS= read -r a; do [[ -z "$a" ]] || adapter+=("$a" "$a"); done < <(wlan_adapter)
@@ -1156,7 +1156,7 @@ hotspot_fragen() {
         a=""; ! port_dabei || a=ja
         frage "Soll der Netzwerkport des Pi mit zum Hotspot gehören?"$'\n'"Dann sind Geräte am Kabel im selben Netz wie die im Hotspot. Hängt am Kabel ein Router, wähle Nein." $a || H_PORT=""
     fi
-    # Ohne WLAN-Land sperrt Raspberry Pi OS das WLAN.
+    # Without a Wi-Fi country, Raspberry Pi OS blocks the Wi-Fi.
     H_LAND=""
     if command -v raspi-config >/dev/null && [[ -z "$($SUDO raspi-config nonint get_wifi_country 2>/dev/null)" ]]; then
         vorgabe=$(sed -n 's/^[a-z]*_\([A-Z][A-Z]\).*/\1/p' <<<"${LANG:-}")
@@ -1182,11 +1182,11 @@ hotspot_schreiben() {
     if [[ -z "$H_PW" ]]; then
         H_PW=$(nm -s -e no -g 802-11-wireless-security.psk connection show "$HOTSPOT") || fehler "Das bisherige Passwort ließ sich nicht lesen."
     fi
-    # Nicht mittendrin aufhören, wenn dabei die SSH-Verbindung über den Hotspot abbricht.
+    # Do not stop halfway if this drops the SSH connection over the hotspot.
     trap '' HUP
     profile_loeschen
-    # Die Adresse liegt am Hotspot selbst oder, mit Netzwerkport, an einer Brücke für beide.
-    # Den Start übernimmt der Dienst, deshalb kein autoconnect.
+    # The address is on the hotspot itself or, with the Ethernet port, on a bridge for both.
+    # The service handles starting it, hence no autoconnect.
     netz=(ipv4.method shared ipv4.addresses "$HOTSPOT_IP/24" ipv6.method ignore)
     if [[ -n "$H_PORT" ]]; then
         nm connection add type bridge ifname br-hat con-name macarthur-bruecke connection.autoconnect no \
@@ -1194,12 +1194,12 @@ hotspot_schreiben() {
         netz=(connection.master br-hat connection.slave-type bridge)
         nm connection add type ethernet ifname "$H_PORT" con-name macarthur-lan connection.autoconnect no \
             "${netz[@]}" >/dev/null || fehler "Der Netzwerkport konnte nicht eingerichtet werden."
-        # NetworkManager legt kein Standardprofil für den Port an, sobald es ein anderes gibt.
-        # Ohne dieses hier bekäme der Pi an einem Router keine Verbindung mehr.
+        # NetworkManager does not create a default profile for the port once another one exists.
+        # Without this one, the Pi would no longer get a connection when plugged into a router.
         nm connection add type ethernet ifname "$H_PORT" con-name macarthur-kabel connection.autoconnect yes \
             connection.autoconnect-priority -10 ipv4.method auto >/dev/null || fehler "Der Netzwerkport konnte nicht eingerichtet werden."
     fi
-    # WPA2 mit abgeschaltetem PMF, damit sich auch ältere Geräte verbinden können.
+    # WPA2 with PMF disabled so that older devices can connect too.
     nm connection add type wifi ifname ap0 con-name "$HOTSPOT" ssid "$H_SSID" connection.autoconnect no \
         802-11-wireless.mode ap 802-11-wireless.band bg 802-11-wireless.channel 6 \
         wifi-sec.key-mgmt wpa-psk wifi-sec.proto rsn wifi-sec.pairwise ccmp wifi-sec.group ccmp \
@@ -1208,7 +1208,7 @@ hotspot_schreiben() {
     hotspot_programm | schreiben "$LIB/hotspot.sh" "$SUDO"
     hotspot_dienst "$H_DEV" ${H_PORT:+"$H_PORT"} | dienst "$HOTSPOT_UNIT"
     $SUDO systemctl restart macarthur-hotspot
-    # Bis zu 40 Sekunden auf den Start warten.
+    # Wait up to 40 seconds for it to start.
     for ((i = 0; i < 20; i++)); do
         if hotspot_aktiv; then return 0; fi
         sleep "${PAUSE:-2}"
@@ -1227,7 +1227,7 @@ hotspot_anlegen() { lauf "WLAN-Hotspot '$H_SSID' einrichten" hotspot_schreiben |
 }
 
 hotspot_aendern() {
-    # Bricht mit dem Hotspot auch diese Sitzung ab?
+    # Will this session drop along with the hotspot?
     if [[ " ${SSH_CONNECTION:-} " == *" $HOTSPOT_IP "* ]]; then
         frage "Trotzdem fortfahren?"$'\n'"Du bist über den Hotspot verbunden, deine Verbindung bricht dabei ab." || return 0
     fi
@@ -1278,7 +1278,7 @@ entfernen() {
     $SUDO rm -f "$MODULES" "$LIB/schalter.sh" "$LIB/seatalk.py" "$BEFEHL"
     ok "Zurückgenommen. Neu starten: sudo reboot"
     info "Unverändert bleiben: Gruppen, installierte Pakete, cmdline.txt (Sicherung daneben) und Signal-K-Verbindungen."
-    # Zuletzt, weil damit die eigene Verbindung abbrechen kann.
+    # Last, because this can drop your own connection.
     if hotspot_da && frage "Auch den WLAN-Hotspot löschen?"$'\n'"Verbindungen über den Hotspot brechen dabei ab."; then hotspot_loeschen; fi
 }
 
@@ -1289,7 +1289,7 @@ case "${1:-}" in
     pruefen)    pruefen ;;
     hotspot)    case "${2:-}" in ""|aendern|loeschen) hotspot "${2:-}" ;; *) hilfe; exit 1 ;; esac ;;
     entfernen)  entfernen ;;
-    "")         # Beim ersten Mal einrichten, danach prüfen.
+    "")         # Set up the first time, check after that.
                 [[ -t 0 && -t 1 ]] || { hilfe; exit 1; }
                 if grep -qsxF "$BEGIN" "$CONFIG_TXT"; then pruefen; else einrichten; fi ;;
     *)          hilfe; exit 1 ;;
