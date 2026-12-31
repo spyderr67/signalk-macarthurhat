@@ -13,7 +13,7 @@ Das Skript ist bisher nur mit nachgestellten Geräten getestet, noch nicht auf e
 
 Auf dem Pi als normaler Benutzer ausführen, nicht mit `sudo`:
 
-    bash <(curl -fsSL https://raw.githubusercontent.com/Noetskal/signalk-macarthurhat/main/macarthur-setup.sh)
+    bash <(curl -fsSL https://raw.githubusercontent.com/spyderr67/signalk-macarthurhat/main/macarthur-setup.sh)
 
 Das Skript stellt ein paar Fragen und richtet danach alles ein. Pfeiltasten bewegen die Auswahl, die Leertaste kreuzt an, Enter bestätigt.
 

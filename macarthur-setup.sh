@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Connect the MacArthur HAT v1.2 to Signal K without OpenPlotter (Raspberry Pi 4 and 5)
 #
-# Instructions: https://github.com/Noetskal/signalk-macarthurhat
+# Instructions: https://github.com/spyderr67/signalk-macarthurhat
 set -euo pipefail
 
 # The paths can be overridden for testing.
@@ -26,7 +26,8 @@ HOTSPOT=macarthur-hotspot
 HOTSPOT_IP=10.42.0.1
 HOTSPOT_UNIT="$ETC/systemd/system/macarthur-hotspot.service"
 BEFEHL="${BEFEHL:-/usr/local/bin/macarthur-hat}"
-QUELLE=https://raw.githubusercontent.com/Noetskal/signalk-macarthurhat/main/macarthur-setup.sh
+# Where the script downloads itself from. Must point to the repository it is published in.
+QUELLE=https://raw.githubusercontent.com/spyderr67/signalk-macarthurhat/main/macarthur-setup.sh
 
 # AUSWAHL (selection) holds the chosen ports, using the names from auswahl_fragen.
 STANDARD="ais nmea0183 nmea2000 1wire i2c"
