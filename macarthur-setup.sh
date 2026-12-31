@@ -798,16 +798,24 @@ einrichten() {
 
 # Looks for NMEA 0183 on a port. Prints the baud rate if data arrives.
 nmea_suchen() {
-    local port=$1 baud daten
+    local port=$1 baud daten vorher rc=1
+    vorher=$(stty -F "$port" -g 2>/dev/null) || return 1
     for baud in 4800 38400 9600; do
-        stty -F "$port" "$baud" raw -echo 2>/dev/null || return 1
+        stty -F "$port" "$baud" raw -echo 2>/dev/null || break
         daten=$(timeout 4 cat "$port" 2>/dev/null | tr -d '\0' | grep -aE '^[$!][A-Z]{2,}[A-Z0-9]*,' | head -3 || true)
         if [[ -n "$daten" ]]; then
             printf '%s\n' "$daten" | cut -c1-80 | sed 's/^/      /' >&2
-            echo "$baud"; return 0
+            echo "$baud"; rc=0; break
         fi
     done
-    return 1
+    # Put the port back the way it was.
+    stty -F "$port" "$vorher" 2>/dev/null || true
+    return $rc
+}
+
+# Does any program have this device open? Also sees programs inside containers.
+port_benutzt() {
+    [[ -n "$($SUDO find /proc -maxdepth 3 -path '/proc/[0-9]*/fd/*' -lname "$1" -print -quit 2>/dev/null || true)" ]]
 }
 
 sk_port() {
@@ -925,6 +933,10 @@ pruefen() {
             p=${NMEA_PORTS[i]}; id=nmea0183-$((i + 1))
             [[ -e "$p" ]] || continue
             if belegt "-" "$p"; then ok "Verbindung für $p gibt es schon"; daten=1; continue; fi
+            # Listening here would take data away from the other program and change its baud rate.
+            if port_benutzt "$p"; then
+                info "$p wird schon von einem Programm benutzt, vermutlich Signal K. Ich teste ihn deshalb nicht."; daten=1; continue
+            fi
             info "Höre auf $p (Anschluss $((i + 1))) ..."
             if baud=$(nmea_suchen "$p"); then
                 ok "Daten auf $p mit $baud Baud"; daten=1
